@@ -129,24 +129,28 @@ export async function run(
     .description('read the registrations, check them and write the files to review')
     .requiredOption('-n, --name <name>', 'name for this batch, also used as the disbursement name')
     .option('--since <date>', 'consider submissions on or after YYYY-MM-DD (UTC)')
-    .action((opts: { name: string; since?: string }) =>
+    .option('--dry-run', 'show what would be staged without writing files or touching the ledger')
+    .action((opts: { name: string; since?: string; dryRun?: boolean }) =>
       withState(async (config, state) => {
         const since = opts.since === undefined ? undefined : parseSince(opts.since);
         const r = await prepare(
-          { config, source: createSource(config), state, ...(since ? { since } : {}) },
+          { config, source: createSource(config), state, ...(since ? { since } : {}), dryRun: opts.dryRun },
           opts.name,
         );
         const sinceSummary = opts.since === undefined ? '' : `, ${r.beforeSince} before --since`;
+        const dryLabel = opts.dryRun ? ' (dry run)' : '';
         io.out(
-          `Read ${r.read} submissions${sinceSummary}, ${r.alreadyStaged} already staged in earlier batches.`,
+          `Read ${r.read} submissions${sinceSummary}, ${r.alreadyStaged} already staged in earlier batches.${dryLabel}`,
         );
-        io.out(`Staged ${r.staged} transfers totalling ${r.total}.`);
+        io.out(`Staged ${r.staged} transfers totalling ${r.total}.${dryLabel}`);
         const rejected = Object.entries(r.rejected);
         const total = rejected.reduce((sum, [, n]) => sum + n, 0);
-        if (total > 0) io.out(`Rejected ${total}: ${rejected.map(([c, n]) => `${c} ${n}`).join(', ')}.`);
-        io.out(`Instructions: ${r.instructionsPath}`);
-        io.out(`Review: ${r.reviewPath}`);
-        io.out(`Next: check the review file, then run: harambee push --name ${r.name}`);
+        if (total > 0) io.out(`Rejected ${total}: ${rejected.map(([c, n]) => `${c} ${n}`).join(', ')}.${dryLabel}`);
+        if (!opts.dryRun) {
+          io.out(`Instructions: ${r.instructionsPath}`);
+          io.out(`Review: ${r.reviewPath}`);
+          io.out(`Next: check the review file, then run: harambee push --name ${r.name}`);
+        }
       }),
     );
 
