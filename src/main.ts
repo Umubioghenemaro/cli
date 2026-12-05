@@ -14,6 +14,7 @@ import { push, PushError } from './commands/push.js';
 import { report, reportChecksum, ReportError, verifyReport, type ReportFormat } from './commands/report.js';
 import { sample, SampleError } from './commands/sample.js';
 import { sync, SyncError } from './commands/sync.js';
+import { status } from './commands/status.js';
 import { ConfigError, loadConfig, type Config } from './config.js';
 import { createSource } from './factory.js';
 import { State, StateError } from './state.js';
@@ -150,6 +151,22 @@ export async function run(
           io.out(`Instructions: ${r.instructionsPath}`);
           io.out(`Review: ${r.reviewPath}`);
           io.out(`Next: check the review file, then run: harambee push --name ${r.name}`);
+        }
+      }),
+    );
+
+  program
+    .command('status')
+    .description('list all batches and their progress')
+    .action(() =>
+      withState(async (_, state) => {
+        const batches = status(state);
+        if (batches.length === 0) {
+          io.out('No batches have been prepared yet.');
+          return;
+        }
+        for (const b of batches) {
+          io.out(`${b.name}: ${b.stage}, ${b.people} people, ${b.total} total, paid ${b.paid}, failed ${b.failed}, pending ${b.pending}`);
         }
       }),
     );
